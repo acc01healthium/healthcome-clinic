@@ -9,6 +9,19 @@ const clinicLinks = (() => {
       return url.href.replace(/\(/g,'%28').replace(/\)/g,'%29');
     } catch { return ''; }
   }
+  function appendPhoneText(target, text) {
+    const phone = /(^|[^0-9])((?:(?:[（(]02[）)]|02)[ \t　-]*)?2686[ \t　-]*3898)(?!\d)/g;
+    let start = 0;
+    for (const match of text.matchAll(phone)) {
+      const link = document.createElement('a');
+      link.href = 'tel:0226863898';
+      link.textContent = match[2];
+      link.style.cssText = 'color:#12695f;text-decoration:underline;text-underline-offset:3px;white-space:nowrap';
+      target.append(text.slice(start, match.index) + match[1], link);
+      start = match.index + match[0].length;
+    }
+    target.append(text.slice(start));
+  }
   function render(target, text) {
     target.replaceChildren();
     let start = 0;
@@ -21,10 +34,11 @@ const clinicLinks = (() => {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.style.cssText = 'color:#12695f;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere';
-      target.append(text.slice(start, match.index), link);
+      appendPhoneText(target, text.slice(start, match.index));
+      target.append(link);
       start = match.index + match[0].length;
     }
-    target.append(text.slice(start));
+    appendPhoneText(target, text.slice(start));
   }
   return {address, render};
 })();
