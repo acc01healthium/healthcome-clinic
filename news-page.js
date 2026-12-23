@@ -10,8 +10,9 @@ function safeNewsImage(value) {
 }
 function newsCopy(text) {
   const wrapper = document.createElement('div');
-  const p = document.createElement('p'); p.className = 'news-copy'; p.textContent = text; wrapper.append(p);
-  if (text.length > 200 || text.split('\n').length > 4) {
+  const p = document.createElement('p'); p.className = 'news-copy'; if (typeof clinicLinks === 'undefined') p.textContent = text;
+  else clinicLinks.render(p, text); wrapper.append(p);
+  if (p.textContent.length > 200 || text.split('\n').length > 4) {
     p.classList.add('collapsed');
     const button = document.createElement('button'); button.type = 'button'; button.className = 'expand-copy'; button.textContent = '查看更多 ▼'; button.setAttribute('aria-expanded', 'false');
     button.addEventListener('click', () => { const collapsed = p.classList.toggle('collapsed'); button.textContent = collapsed ? '查看更多 ▼' : '收合 ▲'; button.setAttribute('aria-expanded', String(!collapsed)); });
