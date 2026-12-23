@@ -8,6 +8,7 @@ function renderNewsEditor(){
  contentValue.items.forEach((item,i)=>{
  const fieldset=document.createElement('fieldset');fieldset.dataset.newsId=item.id;
  fieldset.innerHTML='<legend>文章 '+(i+1)+'</legend>'+field('文章標題','newsTitle'+i,item.title)+field('發布日期（可不填）','newsDate'+i,item.date)+field('摘要（可不填）','newsExcerpt'+i,item.excerpt,true)+field('文章內文','newsBody'+i,item.body,true)+'<label for="newsImage'+i+'">文章圖片</label><input id="newsImage'+i+'" type="file" accept="image/jpeg,image/png,image/webp"><div class="news-image-preview"></div><div class="news-editor-actions"><button type="button" data-remove-image>移除圖片</button><button type="button" data-remove-article>移除文章</button></div>';
+ if(typeof clinicLinks !== 'undefined') fieldset.querySelectorAll('textarea').forEach(addNewsLinkTools);
  fieldset.querySelector('#newsDate'+i).type='date';
  const categoryLabel=document.createElement('label');categoryLabel.htmlFor='newsCategory'+i;categoryLabel.textContent='消息分類';const category=document.createElement('input');category.type='text';category.id='newsCategory'+i;category.placeholder='自行輸入消息分類';category.value=item.category;fieldset.insertBefore(categoryLabel,fieldset.querySelector('label'));fieldset.insertBefore(category,categoryLabel.nextSibling);
  const publishLabel=document.createElement('label');publishLabel.className='check-label';const publish=document.createElement('input');publish.type='checkbox';publish.id='newsPublished'+i;publish.checked=item.is_published;publishLabel.append(publish,document.createTextNode('發布到網站（取消勾選則儲存為草稿）'));fieldset.append(publishLabel);
@@ -63,3 +64,57 @@ newsStyle.textContent+=`
 .news-toolbar button:disabled{opacity:.55;cursor:wait}
 .news-save-feedback{font-size:14px;overflow-wrap:anywhere}
 `;
+
+function addNewsLinkTools(area) {
+  const tools = document.createElement('div');
+  tools.className = 'news-editor-actions';
+  tools.innerHTML = '<button type="button">插入超連結</button><button type="button" aria-expanded="false">預覽</button>';
+  const [insert, toggle] = tools.children;
+  const preview = document.createElement('div');
+  preview.hidden = true;
+  preview.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:10px;border-left:3px solid #358f7f';
+  area.after(tools,preview);
+  function refresh() {
+    if (!preview.hidden) clinicLinks.render(preview, area.value || '尚未輸入內容');
+  }
+  area.addEventListener('input',refresh);
+  toggle.onclick = () => {
+    preview.hidden = !preview.hidden;
+    toggle.textContent = preview.hidden ? '預覽' : '收合預覽';
+    toggle.setAttribute('aria-expanded',String(!preview.hidden));
+    refresh();
+  };
+  insert.onclick = () => {
+    const from = area.selectionStart, to = area.selectionEnd;
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-label','插入超連結');
+    dialog.style.cssText = 'width:min(420px,90vw);border:none;border-radius:16px;padding:24px;color:#193f39;box-sizing:border-box';
+    dialog.innerHTML = '<form style="display:grid;gap:12px"><strong>插入超連結</strong><label>顯示文字<input name="caption" placeholder="例如：線上預約" required></label><label>連結網址<input name="destination" placeholder="https://…" inputmode="url" required></label><span role="alert" style="color:#a22"></span><div class="news-editor-actions"><button type="submit" style="background:#287969;color:white">插入連結</button><button type="button">取消</button></div></form>';
+    const form = dialog.querySelector('form');
+    const [caption,destination] = form.querySelectorAll('input');
+    for (const input of [caption,destination]) input.style.cssText='display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #9abbb5;border-radius:6px;margin-top:5px';
+    caption.value = area.value.slice(from,to).replace(/\s+/g,' ').trim();
+    form.querySelector('button[type="button"]').onclick = () => dialog.close();
+    dialog.onclose = () => { dialog.remove(); area.focus(); };
+    form.onsubmit = event => {
+      event.preventDefault();
+      const label = caption.value.trim(), href = clinicLinks.address(destination.value);
+      const error = form.querySelector('[role="alert"]');
+      if (!label || /[\[\]]/.test(label)) {
+        error.textContent='請輸入顯示文字，請勿包含半形方括號。';
+        caption.focus(); return;
+      }
+      if (!href) {
+        error.textContent='請輸入以 https:// 或 http:// 開頭的完整網址。';
+        destination.focus(); return;
+      }
+      area.setRangeText('['+label+']('+href+')',from,to,'end');
+      area.dispatchEvent(new Event('input',{bubbles:true}));
+      if (preview.hidden) toggle.click();
+      dialog.close();
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    (caption.value ? destination : caption).focus();
+  };
+}
