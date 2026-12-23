@@ -22,6 +22,22 @@ const clinicLinks = (() => {
     }
     target.append(text.slice(start));
   }
+  function appendLocationText(target, text) {
+    const addressPattern = /(?:新北市[ \t　]*)?樹林區[ \t　]*中山路[ \t　]*一段[ \t　]*118[ \t　]*號/g;
+    let start = 0;
+    for (const match of text.matchAll(addressPattern)) {
+      appendPhoneText(target, text.slice(start, match.index));
+      const link = document.createElement('a');
+      link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('新北市樹林區中山路一段118號');
+      link.textContent = match[0];
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.style.cssText = 'color:#12695f;text-decoration:underline;text-underline-offset:3px';
+      target.append(link);
+      start = match.index + match[0].length;
+    }
+    appendPhoneText(target, text.slice(start));
+  }
   function render(target, text) {
     target.replaceChildren();
     let start = 0;
@@ -34,11 +50,11 @@ const clinicLinks = (() => {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.style.cssText = 'color:#12695f;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere';
-      appendPhoneText(target, text.slice(start, match.index));
+      appendLocationText(target, text.slice(start, match.index));
       target.append(link);
       start = match.index + match[0].length;
     }
-    appendPhoneText(target, text.slice(start));
+    appendLocationText(target, text.slice(start));
   }
   return {address, render};
 })();
