@@ -20,6 +20,41 @@ function newsCopy(text) {
   }
   return wrapper;
 }
+function appendNewsGallery(article,item) {
+  const urls = (Array.isArray(item.images) ? item.images : [item.image]).map(safeNewsImage).filter(Boolean);
+  if (!urls.length) return;
+  const gallery = document.createElement('div');
+  gallery.className = 'news-gallery';
+  const thumbs = document.createElement('div');
+  thumbs.className = 'news-thumbs';
+  urls.forEach((url,index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = index ? 'news-thumbnail' : 'news-picture';
+    const label = item.title + (urls.length > 1 ? '，第 '+(index+1)+' 張，共 '+urls.length+' 張' : '');
+    button.setAttribute('aria-label','放大檢視：'+label);
+    const image = document.createElement('img');
+    image.alt = label;
+    image.loading = 'lazy';
+    image.src = url;
+    button.append(image);
+    button.onclick = () => {
+      lightboxTrigger = button;
+      const large = document.getElementById('lightboxImage');
+      large.src = url;
+      large.alt = label;
+      newsLightbox.showModal();
+      document.body.style.overflow = 'hidden';
+      document.getElementById('closeLightbox').focus();
+    };
+    if (!index && urls.length === 1) article.append(button);
+    else (index ? thumbs : gallery).append(button);
+  });
+  if (urls.length > 1) {
+    gallery.append(thumbs);
+    article.append(gallery);
+  }
+}
 function renderNewsPage(items) {
   const articles = (Array.isArray(items) ? items : []).filter(item => item && item.title && item.is_published !== false).sort((a,b)=>{const x=Number.isFinite(a.sort_order)?a.sort_order:Infinity,y=Number.isFinite(b.sort_order)?b.sort_order:Infinity;return x===y?String(b.date||'').localeCompare(String(a.date||'')):x-y;});
   newsList.replaceChildren();
@@ -27,13 +62,7 @@ function renderNewsPage(items) {
   for (const item of articles) {
     const article = document.createElement('article'); article.className = 'news-item';
     if (item.id) article.id = 'news-' + item.id;
-    const url = safeNewsImage(item.image);
-    if (url) {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'news-picture'; button.setAttribute('aria-label', '放大檢視：' + item.title);
-      const image = document.createElement('img'); image.src = url; image.alt = item.title + '的消息圖片'; image.loading = 'lazy'; button.append(image);
-      button.addEventListener('click', () => { lightboxTrigger = button; const large = document.getElementById('lightboxImage'); large.src = url; large.alt = image.alt; newsLightbox.showModal(); document.body.style.overflow = 'hidden'; document.getElementById('closeLightbox').focus(); });
-      article.append(button);
-    }
+    appendNewsGallery(article,item);
     const text = document.createElement('div'); text.className = 'news-text';
     const meta = document.createElement('div'); meta.className = 'news-meta';
     const category = document.createElement('span'); category.className = 'news-category'; category.textContent = item.category || '公告'; meta.append(category);
