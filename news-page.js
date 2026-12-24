@@ -20,40 +20,113 @@ function newsCopy(text) {
   }
   return wrapper;
 }
+function photoControls(move) {
+  const row = document.createElement('div');
+  row.className = 'photo-nav';
+  row.innerHTML = '<button type="button" aria-label="上一張圖片">‹</button><span aria-live="polite" aria-atomic="true"></span><button type="button" aria-label="下一張圖片">›</button>';
+  row.firstElementChild.onclick = () => move(-1);
+  row.lastElementChild.onclick = () => move(1);
+  return row;
+}
+function enablePhotoKeys(node,move) {
+  node.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    move(e.key === 'ArrowLeft' ? -1 : 1);
+  });
+}
+function enableSwipe(node,move) {
+  let origin, suppress = false;
+  node.addEventListener('touchstart', e => {
+    suppress = false;
+    origin = e.touches.length === 1 ? e.touches[0] : null;
+  },{passive:true});
+  node.addEventListener('touchcancel', () => { origin = null; });
+  node.addEventListener('touchend', e => {
+    if (!origin || e.touches.length) return;
+    const dx = e.changedTouches[0].clientX - origin.clientX;
+    const dy = e.changedTouches[0].clientY - origin.clientY;
+    origin = null;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)*1.4) return;
+    suppress = true;
+    setTimeout(()=>{suppress=false;},450);
+    move(dx < 0 ? 1 : -1);
+  },{passive:true});
+  node.addEventListener('click', e => {
+    if (suppress && e.detail) { e.stopImmediatePropagation(); e.preventDefault(); }
+    suppress = false;
+  },true);
+}
+const largePhoto = document.getElementById('lightboxImage');
+let moveLarge = null;
+const modalNav = photoControls(step => moveLarge?.(step));
+modalNav.hidden = true;
+newsLightbox.append(modalNav);
+enablePhotoKeys(newsLightbox,step => moveLarge?.(step));
+enableSwipe(largePhoto,step => moveLarge?.(step));
+newsLightbox.addEventListener('close',()=>{moveLarge=null;modalNav.hidden=true;});
 function appendNewsGallery(article,item) {
   const urls = (Array.isArray(item.images) ? item.images : [item.image]).map(safeNewsImage).filter(Boolean);
-  if (!urls.length) return;
+  const total = urls.length;
+  if (!total) return;
   const gallery = document.createElement('div');
   gallery.className = 'news-gallery';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'news-picture';
+  const image = document.createElement('img');
+  image.loading = 'lazy';
+  button.append(image);
+  let current = 0;
+  const move = step => show(current+step);
+  const nav = photoControls(move);
   const thumbs = document.createElement('div');
   thumbs.className = 'news-thumbs';
-  urls.forEach((url,index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = index ? 'news-thumbnail' : 'news-picture';
-    const label = item.title + (urls.length > 1 ? '，第 '+(index+1)+' 張，共 '+urls.length+' 張' : '');
+  function show(index) {
+    current = (index + total) % total;
+    const label = item.title + (total>1 ? '，第 '+(current+1)+' 張，共 '+total+' 張' : '');
     button.setAttribute('aria-label','放大檢視：'+label);
-    const image = document.createElement('img');
     image.alt = label;
-    image.loading = 'lazy';
-    image.src = url;
-    button.append(image);
-    button.onclick = () => {
-      lightboxTrigger = button;
-      const large = document.getElementById('lightboxImage');
-      large.src = url;
-      large.alt = label;
-      newsLightbox.showModal();
-      document.body.style.overflow = 'hidden';
-      document.getElementById('closeLightbox').focus();
-    };
-    if (!index && urls.length === 1) article.append(button);
-    else (index ? thumbs : gallery).append(button);
-  });
-  if (urls.length > 1) {
-    gallery.append(thumbs);
-    article.append(gallery);
+    image.src = urls[current];
+    const count = (current+1)+' / '+total;
+    nav.querySelector('span').textContent = count;
+    Array.from(thumbs.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===current)));
+    if (moveLarge === move) {
+      largePhoto.src = urls[current];
+      largePhoto.alt = label;
+      modalNav.querySelector('span').textContent = count;
+    }
   }
+  button.onclick = () => {
+    lightboxTrigger = button;
+    moveLarge = move;
+    modalNav.hidden = total === 1;
+    show(current);
+    newsLightbox.showModal();
+    document.body.style.overflow = 'hidden';
+    document.getElementById('closeLightbox').focus();
+  };
+  if (total > 1) {
+    urls.forEach((url,i)=>{
+      const thumb = document.createElement('button');
+      thumb.type = 'button';
+      thumb.className = 'news-thumbnail';
+      thumb.setAttribute('aria-label','放大第 '+(i+1)+' 張圖片');
+      const small = document.createElement('img');
+      small.alt = '';
+      small.loading = 'lazy';
+      small.src = url;
+      thumb.append(small);
+      thumb.onclick = () => {show(i);button.click();lightboxTrigger=thumb;};
+      thumbs.append(thumb);
+    });
+    enablePhotoKeys(gallery,move);
+    enableSwipe(button,move);
+    gallery.append(button,nav,thumbs);
+    article.append(gallery);
+  } else article.append(button);
+  show(0);
 }
 function renderNewsPage(items) {
   const articles = (Array.isArray(items) ? items : []).filter(item => item && item.title && item.is_published !== false).sort((a,b)=>{const x=Number.isFinite(a.sort_order)?a.sort_order:Infinity,y=Number.isFinite(b.sort_order)?b.sort_order:Infinity;return x===y?String(b.date||'').localeCompare(String(a.date||'')):x-y;});
