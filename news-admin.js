@@ -1,27 +1,23 @@
 const newsUploads = new Map();
-const newsObjectUrls = new Map();
+
 function newsImageUrl(url) { try { const u=new URL(url,location.href);return ['http:','https:','blob:'].includes(u.protocol)?u.href:'';} catch{return '';} }
 function newsDraftItems(){return (contentValue.items||[]).map((item,i)=>({...item,id:item.id||crypto.randomUUID(),title:item.title||'',body:item.body||'',image:item.image||'',date:item.date||'',category:item.category||'',excerpt:item.excerpt||'',is_published:item.is_published!==false}));}
 function renderNewsEditor(){
+ const activePhotos = new Set((contentValue.items || []).flatMap(newsPhotos));
+ for (const url of newsUploads.keys()) if (!activePhotos.has(url)) releaseNewsPhoto(url);
  contentValue.items=newsDraftItems().sort((a,b)=>{const x=Number.isFinite(a.sort_order)?a.sort_order:Infinity,y=Number.isFinite(b.sort_order)?b.sort_order:Infinity;return x===y?String(b.date||'').localeCompare(String(a.date||'')):x-y;});const container=document.getElementById('contentFields');container.replaceChildren();
- const note=document.createElement('p');note.textContent='按「新增一篇消息」逐則建立，填寫分類、標題、摘要、內文及圖片，可用「上移／下移」調整顯示順序，再按下方儲存。已發布的消息會顯示在獨立的最新消息頁；草稿不會公開。圖片限 JPG、PNG、WebP，最大 5 MB。';container.append(note);
+ const note=document.createElement('p');note.textContent='按「新增一篇消息」逐則建立，填寫分類、標題、摘要、內文及圖片，可用「上移／下移」調整顯示順序，再按下方儲存。已發布的消息會顯示在獨立的最新消息頁；草稿不會公開。可分次加入多張圖片，第一張為封面。限 JPG、PNG、WebP，每張最大 5 MB。';container.append(note);
  contentValue.items.forEach((item,i)=>{
  const fieldset=document.createElement('fieldset');fieldset.dataset.newsId=item.id;
- fieldset.innerHTML='<legend>文章 '+(i+1)+'</legend>'+field('文章標題','newsTitle'+i,item.title)+field('發布日期（可不填）','newsDate'+i,item.date)+field('摘要（可不填）','newsExcerpt'+i,item.excerpt,true)+field('文章內文','newsBody'+i,item.body,true)+'<label for="newsImage'+i+'">文章圖片</label><input id="newsImage'+i+'" type="file" accept="image/jpeg,image/png,image/webp"><div class="news-image-preview"></div><div class="news-editor-actions"><button type="button" data-remove-image>移除圖片</button><button type="button" data-remove-article>移除文章</button></div>';
+ fieldset.innerHTML='<legend>文章 '+(i+1)+'</legend>'+field('文章標題','newsTitle'+i,item.title)+field('發布日期（可不填）','newsDate'+i,item.date)+field('摘要（可不填）','newsExcerpt'+i,item.excerpt,true)+field('文章內文','newsBody'+i,item.body,true)+'<label for="newsImage'+i+'">文章圖片（可多選）</label><input id="newsImage'+i+'" type="file" multiple accept="image/jpeg,image/png,image/webp"><div class="news-image-preview"></div><div class="news-editor-actions"><button type="button" data-remove-article>移除文章</button></div>';
  if(typeof clinicLinks !== 'undefined') fieldset.querySelectorAll('textarea').forEach(addNewsLinkTools);
  fieldset.querySelector('#newsDate'+i).type='date';
  const categoryLabel=document.createElement('label');categoryLabel.htmlFor='newsCategory'+i;categoryLabel.textContent='消息分類';const category=document.createElement('input');category.type='text';category.id='newsCategory'+i;category.placeholder='自行輸入消息分類';category.value=item.category;fieldset.insertBefore(categoryLabel,fieldset.querySelector('label'));fieldset.insertBefore(category,categoryLabel.nextSibling);
  const publishLabel=document.createElement('label');publishLabel.className='check-label';const publish=document.createElement('input');publish.type='checkbox';publish.id='newsPublished'+i;publish.checked=item.is_published;publishLabel.append(publish,document.createTextNode('發布到網站（取消勾選則儲存為草稿）'));fieldset.append(publishLabel);
  const view=document.createElement('a');view.href='news.html';view.target='_blank';view.rel='noopener';view.textContent='查看最新消息頁 ↗';fieldset.append(view);
 
- const preview=fieldset.querySelector('.news-image-preview');const url=newsObjectUrls.get(item.id)||newsImageUrl(item.image);if(url){const img=document.createElement('img');img.src=url;img.alt='文章圖片預覽';preview.append(img);}
- fieldset.querySelector('input[type=file]').addEventListener('change',event=>{
- const file=event.target.files[0];if(!file)return;
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){event.target.value='';document.getElementById('contentStatus').textContent='請使用 5 MB 以內的 JPG、PNG 或 WebP 圖片。';return;}
- if(newsObjectUrls.has(item.id))URL.revokeObjectURL(newsObjectUrls.get(item.id));const objectUrl=URL.createObjectURL(file);newsObjectUrls.set(item.id,objectUrl);newsUploads.set(item.id,file);contentDirty=true;preview.replaceChildren();const img=document.createElement('img');img.src=objectUrl;img.alt='新文章圖片預覽';preview.append(img);
- });
- fieldset.querySelector('[data-remove-image]').addEventListener('click',()=>{contentValue=readNewsEditor();contentValue.items[i].image='';newsUploads.delete(item.id);if(newsObjectUrls.has(item.id))URL.revokeObjectURL(newsObjectUrls.get(item.id));newsObjectUrls.delete(item.id);contentDirty=true;renderNewsEditor();});
- fieldset.querySelector('[data-remove-article]').addEventListener('click',()=>{if(!confirm('移除這篇文章？按下儲存後才會更新網站。'))return;contentValue=readNewsEditor();contentValue.items.splice(i,1);newsUploads.delete(item.id);if(newsObjectUrls.has(item.id))URL.revokeObjectURL(newsObjectUrls.get(item.id));newsObjectUrls.delete(item.id);contentDirty=true;renderNewsEditor();});
+ setupNewsPhotos(fieldset,item);
+ fieldset.querySelector('[data-remove-article]').addEventListener('click',()=>{if(!confirm('移除這篇文章？按下儲存後才會更新網站。'))return;contentValue=readNewsEditor();contentValue.items.splice(i,1);newsPhotos(item).forEach(releaseNewsPhoto);contentDirty=true;renderNewsEditor();});
  const orderActions=document.createElement('div');orderActions.className='news-editor-actions news-order-actions';
  for(const [step,label] of [[-1,'↑ 上移'],[1,'↓ 下移']]){
  const move=document.createElement('button');move.type='button';move.textContent=label;move.dataset.move=String(step);move.setAttribute('aria-label',(step<0?'上移文章：':'下移文章：')+(item.title||'未命名文章'));
@@ -46,7 +42,87 @@ function renderNewsEditor(){
  syncNewsToolbar();
 }
 function readNewsEditor(){return {items:(contentValue.items||[]).map((item,i)=>({...item,sort_order:i,title:document.getElementById('newsTitle'+i).value.trim(),body:document.getElementById('newsBody'+i).value.trim(),date:document.getElementById('newsDate'+i).value,category:document.getElementById('newsCategory'+i).value.trim(),excerpt:document.getElementById('newsExcerpt'+i).value.trim(),is_published:document.getElementById('newsPublished'+i).checked,image:item.image||''}))};}
-async function uploadNewsImages(value){for(const item of value.items){const file=newsUploads.get(item.id);if(!file)continue;document.getElementById('contentStatus').textContent='正在上傳「'+item.title+'」的圖片…';item.image=await uploadDoctorImage(file,'news');const original=contentValue.items.find(old=>old.id===item.id);if(original)original.image=item.image;newsUploads.delete(item.id);if(newsObjectUrls.has(item.id))URL.revokeObjectURL(newsObjectUrls.get(item.id));newsObjectUrls.delete(item.id);}}
+function newsPhotos(item) {
+  return Array.isArray(item.images) ? item.images : (item.image ? [item.image] : []);
+}
+function releaseNewsPhoto(url) {
+  if (newsUploads.delete(url)) URL.revokeObjectURL(url);
+}
+function setupNewsPhotos(fieldset, item) {
+  const input = fieldset.querySelector('input[type=file]');
+  const preview = fieldset.querySelector('.news-image-preview');
+  const photos = item.images = newsPhotos(item);
+  const status = document.getElementById('contentStatus');
+  function changed() {
+    item.image = photos[0] || '';
+    contentDirty = true;
+    status.textContent = '圖片已調整，請儲存以更新網站。';
+    draw();
+  }
+  function draw() {
+    preview.replaceChildren();
+    photos.forEach((url,index) => {
+      const card = document.createElement('div');
+      const label = index === 0 ? '第 1 張 · 封面' : '第 ' + (index+1) + ' 張';
+      const img = document.createElement('img');
+      img.src = newsImageUrl(url);
+      img.alt = label;
+      const actions = document.createElement('div');
+      actions.className = 'news-editor-actions';
+      for (const [step,name] of [[-1,'前移'],[1,'後移'],[0,'移除圖片']]) {
+        const next = index + step;
+        if (next < 0 || next >= photos.length) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = name;
+        button.setAttribute('aria-label',name+' · '+label);
+        button.onclick = () => {
+          photos.splice(index,1);
+          if (step) photos.splice(next,0,url);
+          else releaseNewsPhoto(url);
+          changed();
+        };
+        actions.append(button);
+      }
+      card.append(label,img,actions);
+      preview.append(card);
+    });
+  }
+  input.onchange = () => {
+    const files = Array.from(input.files);
+    input.value = '';
+    if (!files.length) return;
+    const bad = files.find(f => !['image/jpeg','image/png','image/webp'].includes(f.type) || f.size > 5*1024*1024);
+    if (bad) {
+      status.textContent = bad.name+' 不符合格式或大小限制，這批未加入。請選擇每張 5 MB 以內的 JPG、PNG 或 WebP。';
+      return;
+    }
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      newsUploads.set(url,{file});
+      photos.push(url);
+    }
+    changed();
+  };
+  draw();
+}
+async function uploadNewsImages(value) {
+  for (const item of value.items) {
+    const photos = [...newsPhotos(item)];
+    for (const [index,url] of photos.entries()) {
+      const pending = newsUploads.get(url);
+      if (!pending) {
+        if (url.startsWith('blob:')) throw new Error('請重新加入第 '+(index+1)+' 張圖片');
+        continue;
+      }
+      document.getElementById('contentStatus').textContent = '正在上傳「'+item.title+'」圖片 '+(index+1)+' / '+photos.length;
+      if (!pending.saved) pending.saved = await uploadDoctorImage(pending.file,'news');
+      photos[index] = pending.saved;
+    }
+    item.images = photos;
+    item.image = photos[0] || '';
+  }
+}
 const newsStyle=document.createElement('style');newsStyle.textContent='.news-image-preview img{display:block;max-width:100%;max-height:260px;object-fit:contain;margin:14px 0;border-radius:12px}.news-editor-actions{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.news-editor-actions button,.add-news{background:white;border:1px solid #b9ccc5;border-radius:8px;padding:10px 16px;color:#2f786b;cursor:pointer}.news-editor-actions:not(.news-order-actions) button:last-child{color:#a44040}.news-order-actions button:disabled{opacity:.4;cursor:not-allowed}.add-news{margin-top:12px}#contentFields fieldset[data-news-id]{padding:8px 10px;margin:8px 0}#contentFields fieldset[data-news-id]>label{margin:4px 0 2px;font-size:14px;line-height:1.3}#contentFields fieldset[data-news-id] input:not([type=checkbox]),#contentFields fieldset[data-news-id] textarea,#contentFields fieldset[data-news-id] select{padding:4px 8px;min-height:0;font-size:15px;line-height:1.35}#contentFields fieldset[data-news-id] select{border:1px solid #ccdcd6;border-radius:8px;max-width:100%;font:inherit}#contentFields fieldset[data-news-id] textarea[id^=newsExcerpt]{height:44px}#contentFields fieldset[data-news-id] textarea[id^=newsBody]{height:128px}#contentFields .news-editor-actions{gap:4px;margin:3px 0}#contentFields .news-editor-actions button,#contentFields .add-news{padding:4px 8px;font-size:14px;line-height:1.3}#contentFields .news-image-preview img{max-height:120px;margin:4px 0}#contentFields .add-news{margin-top:4px}#contentFields fieldset[data-news-id]>.check-label{gap:4px;margin:5px 0}#contentFields:has(fieldset[data-news-id])>p{margin:2px 0 6px;font-size:14px;line-height:1.4}#contentFields fieldset[data-news-id] input:not([type=checkbox]){height:32px;margin:0}#contentFields fieldset[data-news-id] textarea{min-height:32px;margin:0;line-height:1.35}#contentFields fieldset[data-news-id] select{height:30px}#contentFields fieldset[data-news-id] legend{font-size:15px;padding:0 4px}#contentFields fieldset[data-news-id]>a{font-size:14px;line-height:1.3}#contentFields fieldset[data-news-id]{position:relative;border:2px solid #99bcae;border-left:6px solid #358f7f;background:#f1f8f4;box-shadow:0 2px 5px rgba(36,69,61,.08);margin:12px 0;padding:8px 12px 10px}#contentFields fieldset[data-news-id]:nth-of-type(even){background:#fffaf0;border-color:#c9b98d;border-left-color:#a28a48}#contentFields fieldset[data-news-id]>legend{background:#2f786b;color:#fff;font-size:15px;font-weight:700;border-radius:5px;padding:4px 12px;line-height:1.35}#contentFields fieldset[data-news-id]:nth-of-type(even)>legend{background:#806c39}#contentFields fieldset[data-news-id] input:not([type=checkbox]),#contentFields fieldset[data-news-id] textarea,#contentFields fieldset[data-news-id] select{background:#fff}';document.head.append(newsStyle);
 function syncNewsToolbar(){
  const save=document.querySelector('.news-toolbar button[type="submit"]');
@@ -118,3 +194,5 @@ function addNewsLinkTools(area) {
     (caption.value ? destination : caption).focus();
   };
 }
+
+newsStyle.textContent += '.news-image-preview{display:flex;flex-wrap:wrap;gap:12px}.news-image-preview>div{padding:8px;border:1px solid #cadbd3;border-radius:10px;background:white;font-size:14px;max-width:100%}#contentFields .news-image-preview img{width:180px;height:120px;object-fit:contain}';
