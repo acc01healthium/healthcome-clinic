@@ -39,6 +39,8 @@ const clinicLinks = (() => {
     appendPhoneText(target, text.slice(start));
   }
   function render(target, text) {
+    text = text.replace(/^([ \t]*🌟[ \t]*)線上掛號[：:][ \t]*https:\/\/09081\.vision\.com\.tw\/register(?=[ \t]*$)/gm,
+      '$1[立即線上掛號](https://09081.vision.com.tw/register)');
     target.replaceChildren();
     let start = 0;
     for (const match of text.matchAll(/\[([^\]\r\n]+)\]\((https?:\/\/[^\s()]+)\)/gi)) {
