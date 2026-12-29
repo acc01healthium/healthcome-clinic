@@ -6,7 +6,7 @@ function renderNewsEditor(){
  const activePhotos = new Set((contentValue.items || []).flatMap(newsPhotos));
  for (const url of newsUploads.keys()) if (!activePhotos.has(url)) releaseNewsPhoto(url);
  contentValue.items=newsDraftItems().sort((a,b)=>{const x=Number.isFinite(a.sort_order)?a.sort_order:Infinity,y=Number.isFinite(b.sort_order)?b.sort_order:Infinity;return x===y?String(b.date||'').localeCompare(String(a.date||'')):x-y;});const container=document.getElementById('contentFields');container.replaceChildren();
- const note=document.createElement('p');note.textContent='按「新增一篇消息」逐則建立，填寫分類、標題、摘要、內文及圖片，可用「上移／下移」調整顯示順序，再按下方儲存。已發布的消息會顯示在獨立的最新消息頁；草稿不會公開。可分次加入多張圖片，第一張為封面。限 JPG、PNG、WebP，每張最大 5 MB。';container.append(note);
+ const note=document.createElement('p');note.textContent='按「新增一篇消息」逐則建立，填寫分類、標題、摘要、內文及圖片，可用「上移／下移」調整顯示順序，再按下方儲存。已發布的消息會顯示在獨立的最新消息頁；草稿不會公開。文章末尾自動顯示診所聯絡資訊，可按預覽確認。可分次加入多張圖片，第一張為封面。限 JPG、PNG、WebP，每張最大 5 MB。';container.append(note);
  contentValue.items.forEach((item,i)=>{
  const fieldset=document.createElement('fieldset');fieldset.dataset.newsId=item.id;
  fieldset.innerHTML='<legend>文章 '+(i+1)+'</legend>'+field('文章標題','newsTitle'+i,item.title)+field('發布日期（可不填）','newsDate'+i,item.date)+field('摘要（可不填）','newsExcerpt'+i,item.excerpt,true)+field('文章內文','newsBody'+i,item.body,true)+'<label for="newsImage'+i+'">文章圖片（可多選）</label><input id="newsImage'+i+'" type="file" multiple accept="image/jpeg,image/png,image/webp"><div class="news-image-preview"></div><div class="news-editor-actions"><button type="button" data-remove-article>移除文章</button></div>';
@@ -151,7 +151,10 @@ function addNewsLinkTools(area) {
   preview.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:10px;border-left:3px solid #358f7f';
   area.after(tools,preview);
   function refresh() {
-    if (!preview.hidden) clinicLinks.render(preview, area.value || '尚未輸入內容');
+    if (!preview.hidden) {
+      const copy = area.id.startsWith('newsBody') && clinicLinks.articleBody ? clinicLinks.articleBody(area.value) : area.value;
+      clinicLinks.render(preview, copy || '尚未輸入內容');
+    }
   }
   area.addEventListener('input',refresh);
   toggle.onclick = () => {
