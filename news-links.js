@@ -58,5 +58,24 @@ const clinicLinks = (() => {
     }
     appendLocationText(target, text.slice(start));
   }
-  return {address, render};
+  const footer = [
+    '🌟 [立即線上掛號](https://09081.vision.com.tw/register)',
+    '💟 立康診所｜全人、全家、全方位照護',
+    '💪 台大・長庚醫師團隊，用心守護全家人的健康',
+    '📍 新北市樹林區中山路一段118號',
+    '☎️ 諮詢專線：(02) 2686-3898'
+  ].join('\n');
+  function articleBody(value) {
+    const lines = String(value || '').trimEnd().split(/\r?\n/);
+    const legacy = /^(?:(?:🌟|📌)\s*(?:立即線上掛號|線上掛號[：:]\s*https:\/\/09081\.vision\.com\.tw\/register)|(?:🌺|💟|💚)\s*立康診所(?:給您|｜)全人、全家、全方位照護(?:\s*🌺)?|💪\s*(?:我們致力於守護全家人的健康|用心守護您與家人的健康|台大・長庚醫師團隊，用心守護全家人的健康)[！✨ ]*|✨ 立康診所 ✨|🏥 立康診所|📍\s*(?:地址：)?(?:新北市)?樹林區中山路一段\s*118\s*號|(?:☎️?|📞)\s*(?:諮詢專線|電話|諮詢電話)：\s*(?:\(02\)\s*|02-)?2686-3898)$/u;
+    const trailing = [];
+    while (lines.length && /^(?:#|※|$)/.test(lines.at(-1).trim())) trailing.unshift(lines.pop());
+    while (lines.length) {
+      const label = lines.at(-1).trim().replace(/\[([^\]]+)\]\(https?:\/\/[^\s()]+\)/g,'$1');
+      if (label && !legacy.test(label)) break;
+      lines.pop();
+    }
+    return [lines.join('\n').trimEnd(),footer,trailing.join('\n').trim()].filter(Boolean).join('\n\n');
+  }
+  return {address, render, articleBody};
 })();
