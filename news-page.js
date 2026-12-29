@@ -142,7 +142,8 @@ function renderNewsPage(items) {
     if (item.date) { const date = document.createElement('time'); date.dateTime = item.date; date.textContent = item.date; meta.append(date); }
     const title = document.createElement('h2'); title.textContent = item.title; text.append(meta, title);
     if (item.excerpt) text.append(newsCopy(String(item.excerpt)));
-    if (item.body) text.append(newsCopy(String(item.body)));
+    const body = typeof clinicLinks !== 'undefined' && clinicLinks.articleBody ? clinicLinks.articleBody(item.body) : item.body;
+    if (body) text.append(newsCopy(String(body)));
     article.append(text); newsList.append(article);
   }
 }
